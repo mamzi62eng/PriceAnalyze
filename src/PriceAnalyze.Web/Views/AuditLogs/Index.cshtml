@@ -1,0 +1,6 @@
+@model IEnumerable<AuditLog>
+@{ ViewData["Title"] = "لاگ فعالیت‌ها"; }
+<div class="page-heading"><div><span class="eyebrow">مدیریت سامانه</span><h1>لاگ فعالیت‌ها</h1><p>ردیابی عملیات ثبت، ویرایش و محاسبات انجام‌شده در سامانه</p></div><span class="soft-badge">صفحه @ViewBag.Page از @ViewBag.TotalPages</span></div>
+<div class="content-card"><div class="card-heading"><div><h2>رویدادهای اخیر</h2><p>۳۰ رویداد در هر صفحه</p></div></div><div class="table-responsive"><table class="table align-middle data-table"><thead><tr><th>تاریخ و ساعت</th><th>کاربر</th><th>عملیات</th><th>موجودیت</th><th>شناسه</th><th>جزئیات</th><th>IP</th></tr></thead><tbody>@foreach (var x in Model) { <tr><td class="number-cell">@x.CreatedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm:ss")</td><td>@x.UserName</td><td><span class="soft-badge">@x.Action</span></td><td>@x.EntityName</td><td>@x.EntityId</td><td class="details-cell">@x.Details</td><td class="number-cell">@x.IpAddress</td></tr> }</tbody></table></div>
+<div class="pagination-row"><span>تعداد رویدادها در این صفحه: @Model.Count()</span><div><a class="btn btn-sm btn-outline-secondary @(ViewBag.Page <= 1 ? "disabled" : "")" asp-route-page="@(ViewBag.Page - 1)">قبلی</a><a class="btn btn-sm btn-outline-secondary me-2 @(ViewBag.Page >= ViewBag.TotalPages ? "disabled" : "")" asp-route-page="@(ViewBag.Page + 1)">بعدی</a></div></div>
+</div>

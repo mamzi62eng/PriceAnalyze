@@ -1,0 +1,16 @@
+@using System.Globalization
+@{ ViewData["Title"] = "داشبورد"; }
+<div class="page-heading"><div><span class="eyebrow">نمای کلی</span><h1>داشبورد مدیریت بهای تمام‌شده</h1><p>به فضای تحلیل قیمت و محاسبه بهای مواد و قطعات خوش آمدید.</p></div><a class="btn btn-primary btn-lg" asp-controller="CostingWizard" asp-action="SelectProduct"><i class="bi bi-plus-lg ms-2"></i>آنالیز بهای جدید</a></div>
+<div class="row g-3 metric-grid">
+    <div class="col-md-4"><div class="metric-card"><div class="metric-icon blue"><i class="bi bi-box-seam"></i></div><div><span>محصولات فعال</span><strong>@ViewBag.ProductCount</strong><small>در فهرست محصولات</small></div></div></div>
+    <div class="col-md-4"><div class="metric-card"><div class="metric-icon violet"><i class="bi bi-calculator"></i></div><div><span>آنالیزهای ثبت‌شده</span><strong>@ViewBag.CostingCount</strong><small>نسخه‌های نهایی</small></div></div></div>
+    <div class="col-md-4"><div class="metric-card"><div class="metric-icon teal"><i class="bi bi-diagram-3"></i></div><div><span>گروه‌های مواد</span><strong>@ViewBag.MaterialCount</strong><small>انواع مواد فعال</small></div></div></div>
+</div>
+<div class="content-card mt-4">
+    <div class="card-heading"><div><h2>آخرین آنالیزهای ثبت‌شده</h2><p>جدیدترین نسخه‌های محاسبه بهای تمام‌شده</p></div><a class="text-link" asp-controller="Costings" asp-action="Index">مشاهده همه <i class="bi bi-arrow-left"></i></a></div>
+    @if (ViewBag.RecentCostings is IEnumerable<ProductCosting> rows && rows.Any()) {
+        <div class="table-responsive"><table class="table align-middle data-table"><thead><tr><th>محصول</th><th>نسخه</th><th>تاریخ ثبت</th><th>بهای کل هر واحد</th><th></th></tr></thead><tbody>
+        @foreach (var item in rows) { <tr><td><strong>@item.Product.Name</strong></td><td><span class="soft-badge">نسخه @item.Version</span></td><td>@item.CreatedAtUtc.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td><td class="number-cell">@item.TotalCostPerProductIRR.ToString("N2") ریال</td><td><a class="icon-action" title="مشاهده" asp-controller="Costings" asp-action="Details" asp-route-id="@item.Id"><i class="bi bi-arrow-up-left-square"></i></a></td></tr> }
+        </tbody></table></div>
+    } else { <div class="empty-state"><div class="empty-icon"><i class="bi bi-clipboard-data"></i></div><strong>هنوز آنالیزی ثبت نشده است</strong><p>با انتخاب محصول، اولین محاسبه بهای تمام‌شده را آغاز کنید.</p><a class="btn btn-outline-primary" asp-controller="CostingWizard" asp-action="SelectProduct">شروع محاسبه</a></div> }
+</div>

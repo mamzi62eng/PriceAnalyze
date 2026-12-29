@@ -1,0 +1,58 @@
+@model CostingItemsViewModel
+@using System.Text.Json
+@{ ViewData["Title"] = "مواد و قطعات محصول"; }
+<div class="page-heading"><div><span class="eyebrow">ویزارد محاسبه بهای تمام‌شده / مرحله دوم</span><h1>مواد و قطعات تشکیل‌دهنده</h1><p>اطلاعات مصرف، تأمین و قیمت هر ماده یا قطعه را وارد کنید.</p></div><span class="product-context"><i class="bi bi-box-seam"></i>@Model.ProductName</span></div>
+<div class="wizard-progress"><div class="wizard-step completed"><span><i class="bi bi-check2"></i></span><div><strong>انتخاب محصول</strong><small>تکمیل شد</small></div></div><div class="wizard-line active"></div><div class="wizard-step active"><span>۲</span><div><strong>مواد و قطعات</strong><small>ورود اطلاعات و مقادیر</small></div></div><div class="wizard-line"></div><div class="wizard-step"><span>۳</span><div><strong>پیش‌نمایش و تأیید</strong><small>بازبینی و ثبت نهایی</small></div></div></div>
+<div class="alert alert-info formula-note"><i class="bi bi-info-circle ms-2"></i><div><strong>نکته محاسباتی</strong><span>نرخ تبدیل بر حسب ریال برای یک واحد ارز وارد می‌شود. ضریب مصرف در بهای خالص اجزا ضرب می‌شود و مقدار پیش‌فرض آن ۱ است. تمام مبالغ نهایی به ریال محاسبه می‌شوند.</span></div></div>
+<form asp-action="Items" method="post" id="costingItemsForm">
+    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+    <input type="hidden" asp-for="ProductId" />
+    <div class="items-toolbar"><div><h2>ردیف‌های مواد و قطعات</h2><p>برای هر قلم، یک ردیف مستقل ایجاد کنید.</p></div><button type="button" class="btn btn-outline-primary" id="addLine"><i class="bi bi-plus-lg ms-2"></i>افزودن ردیف</button></div>
+    <div id="itemsContainer">
+    @for (var i = 0; i < Model.Items.Count; i++) {
+        <section class="item-entry" data-item-row>
+            <div class="item-entry-header"><div class="item-index">@(i + 1)</div><div><strong>قلم مصرفی @(i + 1)</strong><small>اطلاعات ماده، قطعه، مقدار و قیمت</small></div><button type="button" class="remove-line" title="حذف این ردیف"><i class="bi bi-trash3"></i></button></div>
+            <div class="row g-3">
+                <div class="col-md-4"><label asp-for="Items[i].Name" class="form-label">نام ماده / قطعه <span class="required-star">*</span></label><input asp-for="Items[i].Name" class="form-control" placeholder="نام قلم مصرفی" /><span asp-validation-for="Items[i].Name" class="field-error"></span></div>
+                <div class="col-md-4"><label asp-for="Items[i].ComponentName" class="form-label">اجزای قطعه</label><input asp-for="Items[i].ComponentName" class="form-control" placeholder="نام جزء یا زیرمجموعه" /></div>
+                <div class="col-md-4"><label asp-for="Items[i].MaterialTypeId" class="form-label">نوع مواد <span class="required-star">*</span></label><select asp-for="Items[i].MaterialTypeId" asp-items="Model.MaterialTypes" class="form-select"><option value="0">انتخاب نوع مواد</option></select><span asp-validation-for="Items[i].MaterialTypeId" class="field-error"></span></div>
+                <div class="col-md-3"><label asp-for="Items[i].UnitOfMeasureId" class="form-label">واحد سنجش <span class="required-star">*</span></label><select asp-for="Items[i].UnitOfMeasureId" asp-items="Model.Units" class="form-select"><option value="0">انتخاب واحد</option></select><span asp-validation-for="Items[i].UnitOfMeasureId" class="field-error"></span></div>
+                <div class="col-md-3"><label asp-for="Items[i].NetQuantity" class="form-label">مقدار خالص مصرف</label><input asp-for="Items[i].NetQuantity" type="number" step="0.0001" min="0.0001" class="form-control calc-input" /><span asp-validation-for="Items[i].NetQuantity" class="field-error"></span></div>
+                <div class="col-md-3"><label asp-for="Items[i].GrossQuantity" class="form-label">مقدار ناخالص مصرف</label><input asp-for="Items[i].GrossQuantity" type="number" step="0.0001" min="0.0001" class="form-control calc-input" /><span asp-validation-for="Items[i].GrossQuantity" class="field-error"></span></div>
+                <div class="col-md-3"><label asp-for="Items[i].SupplySourceId" class="form-label">منبع تأمین</label><select asp-for="Items[i].SupplySourceId" asp-items="Model.SupplySources" class="form-select"><option value="0">انتخاب منبع</option></select><span asp-validation-for="Items[i].SupplySourceId" class="field-error"></span></div>
+                <div class="col-md-3"><label asp-for="Items[i].UnitPrice" class="form-label">قیمت واحد</label><input asp-for="Items[i].UnitPrice" type="number" step="0.0001" min="0" class="form-control calc-input" /><span asp-validation-for="Items[i].UnitPrice" class="field-error"></span></div>
+                <div class="col-md-3"><label asp-for="Items[i].CurrencyId" class="form-label">ارز</label><select asp-for="Items[i].CurrencyId" asp-items="Model.Currencies" class="form-select currency-select"><option value="0">انتخاب ارز</option></select><span asp-validation-for="Items[i].CurrencyId" class="field-error"></span></div>
+                <div class="col-md-3"><label asp-for="Items[i].ExchangeRateToIRR" class="form-label">نرخ تبدیل به ریال</label><input asp-for="Items[i].ExchangeRateToIRR" type="number" step="0.0001" min="0.00000001" class="form-control exchange-rate calc-input" /><span asp-validation-for="Items[i].ExchangeRateToIRR" class="field-error"></span></div>
+                <div class="col-md-3"><label asp-for="Items[i].RecyclableWasteQuantity" class="form-label">مقدار پرت قابل بازیافت</label><input asp-for="Items[i].RecyclableWasteQuantity" type="number" step="0.0001" min="0" class="form-control calc-input" /><span asp-validation-for="Items[i].RecyclableWasteQuantity" class="field-error"></span></div>
+                <div class="col-md-3"><label asp-for="Items[i].ConsumptionCoefficient" class="form-label">ضریب مصرف در محصول</label><input asp-for="Items[i].ConsumptionCoefficient" type="number" step="0.0001" min="0.0001" class="form-control" /><span asp-validation-for="Items[i].ConsumptionCoefficient" class="field-error"></span></div>
+            </div>
+        </section>
+    }
+    </div>
+    <template id="itemTemplate">
+        <section class="item-entry" data-item-row>
+            <div class="item-entry-header"><div class="item-index"></div><div><strong>قلم مصرفی</strong><small>اطلاعات ماده، قطعه، مقدار و قیمت</small></div><button type="button" class="remove-line" title="حذف این ردیف"><i class="bi bi-trash3"></i></button></div>
+            <div class="row g-3">
+                <div class="col-md-4"><label class="form-label" for="Items___index_____Name">نام ماده / قطعه <span class="required-star">*</span></label><input class="form-control" type="text" data-field="Name" name="Items[__index__].Name" id="Items___index_____Name" required maxlength="200" /><span class="field-error" data-valmsg-for="Items[__index__].Name"></span></div>
+                <div class="col-md-4"><label class="form-label" for="Items___index_____ComponentName">اجزای قطعه</label><input class="form-control" type="text" data-field="ComponentName" name="Items[__index__].ComponentName" id="Items___index_____ComponentName" maxlength="200" /></div>
+                <div class="col-md-4"><label class="form-label">نوع مواد <span class="required-star">*</span></label><select class="form-select" data-field="MaterialTypeId" name="Items[__index__].MaterialTypeId" required><option value="0">انتخاب نوع مواد</option>@foreach (var x in Model.MaterialTypes) { <option value="@x.Value">@x.Text</option> }</select></div>
+                <div class="col-md-3"><label class="form-label">واحد سنجش <span class="required-star">*</span></label><select class="form-select" data-field="UnitOfMeasureId" name="Items[__index__].UnitOfMeasureId" required><option value="0">انتخاب واحد</option>@foreach (var x in Model.Units) { <option value="@x.Value">@x.Text</option> }</select></div>
+                <div class="col-md-3"><label class="form-label">مقدار خالص مصرف</label><input class="form-control calc-input" data-field="NetQuantity" name="Items[__index__].NetQuantity" type="number" step="0.0001" min="0.0001" value="0.0001" required /></div>
+                <div class="col-md-3"><label class="form-label">مقدار ناخالص مصرف</label><input class="form-control calc-input" data-field="GrossQuantity" name="Items[__index__].GrossQuantity" type="number" step="0.0001" min="0.0001" value="0.0001" required /></div>
+                <div class="col-md-3"><label class="form-label">منبع تأمین</label><select class="form-select" data-field="SupplySourceId" name="Items[__index__].SupplySourceId" required><option value="0">انتخاب منبع</option>@foreach (var x in Model.SupplySources) { <option value="@x.Value">@x.Text</option> }</select></div>
+                <div class="col-md-3"><label class="form-label">قیمت واحد</label><input class="form-control calc-input" data-field="UnitPrice" name="Items[__index__].UnitPrice" type="number" step="0.0001" min="0" value="0" required /></div>
+                <div class="col-md-3"><label class="form-label">ارز</label><select class="form-select currency-select" data-field="CurrencyId" name="Items[__index__].CurrencyId" required><option value="0">انتخاب ارز</option>@foreach (var x in Model.Currencies) { <option value="@x.Value">@x.Text</option> }</select></div>
+                <div class="col-md-3"><label class="form-label">نرخ تبدیل به ریال</label><input class="form-control exchange-rate calc-input" data-field="ExchangeRateToIRR" name="Items[__index__].ExchangeRateToIRR" type="number" step="0.0001" min="0.00000001" value="1" required /></div>
+                <div class="col-md-3"><label class="form-label">مقدار پرت قابل بازیافت</label><input class="form-control calc-input" data-field="RecyclableWasteQuantity" name="Items[__index__].RecyclableWasteQuantity" type="number" step="0.0001" min="0" value="0" required /></div>
+                <div class="col-md-3"><label class="form-label">ضریب مصرف در محصول</label><input class="form-control" data-field="ConsumptionCoefficient" name="Items[__index__].ConsumptionCoefficient" type="number" step="0.0001" min="0.0001" value="1" required /></div>
+            </div>
+        </section>
+    </template>
+    <div class="wizard-actions bottom-actions"><a class="btn btn-light" asp-action="SelectProduct">مرحله قبل</a><div><button type="submit" class="btn btn-primary btn-lg">مشاهده پیش‌نمایش <i class="bi bi-arrow-left me-2"></i></button></div></div>
+</form>
+@section Scripts {
+<script>
+    window.priceAnalyzeCurrencyRates = @Html.Raw(JsonSerializer.Serialize(Model.CurrencyRates));
+</script>
+<script src="~/js/costing-wizard.js" asp-append-version="true"></script>
+}

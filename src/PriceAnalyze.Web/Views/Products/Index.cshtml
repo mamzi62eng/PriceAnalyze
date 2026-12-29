@@ -1,0 +1,10 @@
+@model IEnumerable<Product>
+@{ ViewData["Title"] = "مدیریت محصولات"; }
+<div class="page-heading"><div><span class="eyebrow">اطلاعات پایه</span><h1>مدیریت محصولات</h1><p>تعریف و نگهداری محصولات قابل محاسبه بهای تمام‌شده</p></div><a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg ms-2"></i>تعریف محصول جدید</a></div>
+<div class="content-card">
+    <div class="card-heading"><div><h2>فهرست محصولات</h2><p>تعداد کل: @Model.Count()</p></div><div class="search-box"><i class="bi bi-search"></i><input id="tableSearch" class="form-control" placeholder="جست‌وجو در محصولات..." /></div></div>
+    <div class="table-responsive"><table class="table align-middle data-table searchable-table"><thead><tr><th>کد محصول</th><th>نام محصول</th><th>مدل</th><th>واحد پایه</th><th>وضعیت</th><th class="text-end">عملیات</th></tr></thead><tbody>
+    @foreach (var p in Model) { <tr><td class="number-cell">@p.Code</td><td><strong>@p.Name</strong></td><td>@(p.Model ?? "—")</td><td>@(p.BaseUnit?.Name ?? "—")</td><td><span class="status-pill @(p.IsActive ? "status-active" : "status-inactive")">@(p.IsActive ? "فعال" : "غیرفعال")</span></td><td class="text-end"><a class="icon-action" title="ویرایش" asp-action="Edit" asp-route-id="@p.Id"><i class="bi bi-pencil-square"></i></a><form asp-action="Delete" asp-route-id="@p.Id" method="post" class="d-inline" onsubmit="return confirm('محصول حذف یا غیرفعال شود؟')"><button class="icon-action danger" title="حذف / غیرفعال‌سازی"><i class="bi bi-trash3"></i></button></form></td></tr> }
+    </tbody></table></div>
+    @if (!Model.Any()) { <div class="empty-state"><div class="empty-icon"><i class="bi bi-box"></i></div><strong>محصولی تعریف نشده است</strong><p>برای شروع آنالیز، ابتدا محصول را ثبت کنید.</p><a class="btn btn-primary" asp-action="Create">افزودن محصول</a></div> }
+</div>
