@@ -35,6 +35,9 @@ jobs:
           tar -xJf /tmp/PriceAnalyze-source.tar.xz -C /tmp/priceanalyze-source --strip-components=1
           cp -a /tmp/priceanalyze-source/. .
 
+          # The GitHub App token can write repository contents but lacks the
+          # special "workflows" permission. Keep the existing workflow intact.
+          rm -f .github/workflows/dotnet.yml
           rm -rf payload
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
