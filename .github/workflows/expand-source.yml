@@ -1,0 +1,47 @@
+name: Expand PriceAnalyze source
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "payload/part-*.b64"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  expand-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Rebuild and expand source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          parts=(payload/part-*.b64)
+          if [ "${#parts[@]}" -eq 0 ]; then
+            echo "No source archive parts found; nothing to expand."
+            exit 0
+          fi
+
+          cat "${parts[@]}" | tr -d '\r\n' | base64 --decode > /tmp/PriceAnalyze-source.tar.xz
+          mkdir -p /tmp/priceanalyze-source
+          tar -xJf /tmp/PriceAnalyze-source.tar.xz -C /tmp/priceanalyze-source --strip-components=1
+          cp -a /tmp/priceanalyze-source/. .
+
+          rm -rf payload
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git commit -m "Import PriceAnalyze ASP.NET Core application"
+          git push origin HEAD:master
