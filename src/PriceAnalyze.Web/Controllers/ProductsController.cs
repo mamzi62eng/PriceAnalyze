@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.SqlClient;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -34,13 +36,18 @@ public sealed class ProductsController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(ProductEditViewModel model)
+    public async Task<IActionResult> Create([FromForm] ProductEditViewModel model)
     {
+        // Read required values directly from the posted form as a defensive fallback
+        // for deployments/views that may submit prefixed field names.
+        await MergePostedProductFieldsAsync(model);
+
         // Normalize text before both validation and duplicate checking.
         model.Code = (model.Code ?? string.Empty).Trim();
         model.Name = (model.Name ?? string.Empty).Trim();
         model.Model = string.IsNullOrWhiteSpace(model.Model) ? null : model.Model.Trim();
         model.Description = string.IsNullOrWhiteSpace(model.Description) ? null : model.Description.Trim();
+        RevalidateRequiredProductFields(model);
 
         if (!ModelState.IsValid)
         {
@@ -140,12 +147,14 @@ public sealed class ProductsController(
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(ProductEditViewModel model)
+    public async Task<IActionResult> Edit([FromForm] ProductEditViewModel model)
     {
+        await MergePostedProductFieldsAsync(model);
         model.Code = (model.Code ?? string.Empty).Trim();
         model.Name = (model.Name ?? string.Empty).Trim();
         model.Model = string.IsNullOrWhiteSpace(model.Model) ? null : model.Model.Trim();
         model.Description = string.IsNullOrWhiteSpace(model.Description) ? null : model.Description.Trim();
+        RevalidateRequiredProductFields(model);
 
         try
         {
@@ -234,6 +243,84 @@ public sealed class ProductsController(
         }
 
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task MergePostedProductFieldsAsync(ProductEditViewModel model)
+    {
+        if (!Request.HasFormContentType)
+        {
+            logger.LogWarning(
+                "Product form request does not have a form content type. ContentType={ContentType}",
+                Request.ContentType);
+            ModelState.AddModelError(string.Empty,
+                "اطلاعات فرم به شکل قابل‌قبول به سرور ارسال نشده است. صفحه را تازه‌سازی و دوباره تلاش کنید.");
+            return;
+        }
+
+        var form = await Request.ReadFormAsync(HttpContext.RequestAborted);
+        // Log only field names, never user-entered values.
+        logger.LogInformation("Product form posted field names: {FieldNames}", string.Join(", ", form.Keys));
+
+        var postedCode = ReadPostedField(form, nameof(model.Code));
+        var postedName = ReadPostedField(form, nameof(model.Name));
+
+        if (postedCode.Found) model.Code = postedCode.Value ?? string.Empty;
+        if (postedName.Found) model.Name = postedName.Value ?? string.Empty;
+
+        if (!postedCode.Found || !postedName.Found)
+        {
+            logger.LogWarning(
+                "Required product form fields were not present. CodeFound={CodeFound}; NameFound={NameFound}",
+                postedCode.Found, postedName.Found);
+            ModelState.AddModelError(string.Empty,
+                "فیلدهای کد و نام محصول از فرم دریافت نشدند. صفحه را با Ctrl+F5 تازه‌سازی کنید؛ در صورت تداوم مشکل، نام کلیدهای فرم در لاگ سرور ثبت شده است.");
+        }
+    }
+
+    private static (bool Found, string? Value) ReadPostedField(IFormCollection form, string fieldName)
+    {
+        // Prefer the exact HTML field name; then accept a model-prefixed name such
+        // as Product.Code, Input.Code or ProductEditViewModel.Code.
+        foreach (var key in form.Keys)
+        {
+            if (string.Equals(key, fieldName, StringComparison.OrdinalIgnoreCase))
+                return (true, form[key].FirstOrDefault());
+        }
+
+        var suffix = "." + fieldName;
+        foreach (var key in form.Keys)
+        {
+            if (key.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
+                return (true, form[key].FirstOrDefault());
+        }
+
+        return (false, null);
+    }
+
+    private void RevalidateRequiredProductFields(ProductEditViewModel model)
+    {
+        // Remove stale ModelState entries created by model binding (including any
+        // prefixed aliases), then validate the final values read from the form.
+        RevalidateField(model, nameof(model.Code), model.Code);
+        RevalidateField(model, nameof(model.Name), model.Name);
+    }
+
+    private void RevalidateField(ProductEditViewModel model, string fieldName, string value)
+    {
+        var staleKeys = ModelState.Keys
+            .Where(key => string.Equals(key, fieldName, StringComparison.OrdinalIgnoreCase)
+                || key.EndsWith("." + fieldName, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        foreach (var key in staleKeys)
+            ModelState.Remove(key);
+
+        var validationContext = new ValidationContext(model) { MemberName = fieldName };
+        var validationResults = new List<ValidationResult>();
+        Validator.TryValidateProperty(value, validationContext, validationResults);
+
+        foreach (var result in validationResults)
+            ModelState.AddModelError(fieldName, result.ErrorMessage ?? "مقدار واردشده معتبر نیست.");
     }
 
     private async Task PopulateUnitsAsync(ProductEditViewModel model)
