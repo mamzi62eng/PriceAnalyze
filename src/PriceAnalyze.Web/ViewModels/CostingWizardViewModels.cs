@@ -36,6 +36,7 @@ public sealed class CostingItemsViewModel
     public List<SelectListItem> SupplySources { get; set; } = new();
     public List<SelectListItem> Currencies { get; set; } = new();
     public Dictionary<int, decimal> CurrencyRates { get; set; } = new();
+    public List<int> RialCurrencyIds { get; set; } = new();
 }
 
 public sealed class CostingLineCalculation

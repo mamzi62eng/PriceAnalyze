@@ -35,7 +35,19 @@ public sealed class CostingWizardController(
                 .Select(x => new SelectListItem($"{x.Code} - {x.Name}", x.Id.ToString())).ToListAsync();
             return View(model);
         }
-        HttpContext.Session.SetWizard(new CostingWizardState { ProductId = product!.Id, Items = new List<CostingItemInputModel> { new() { ConsumptionCoefficient = 1m } } });
+        HttpContext.Session.SetWizard(new CostingWizardState
+        {
+            ProductId = product!.Id,
+            Items = new List<CostingItemInputModel>
+            {
+                new()
+                {
+                    NetQuantity = 1m,
+                    GrossQuantity = 1m,
+                    ConsumptionCoefficient = 1m
+                }
+            }
+        });
         return RedirectToAction(nameof(Items));
     }
 
@@ -62,9 +74,25 @@ public sealed class CostingWizardController(
         model.ProductName = product.Name;
         model.Items ??= new List<CostingItemInputModel>();
         if (model.Items.Count == 0) ModelState.AddModelError(nameof(model.Items), "حداقل یک ردیف ماده یا قطعه باید ثبت شود.");
+        var currencyIds = model.Items.Select(x => x.CurrencyId).Distinct().ToArray();
+        var activeCurrencies = await db.Currencies
+            .Where(x => currencyIds.Contains(x.Id) && x.IsActive)
+            .ToDictionaryAsync(x => x.Id);
+
         for (var i = 0; i < model.Items.Count; i++)
         {
             var item = model.Items[i];
+            if (!activeCurrencies.TryGetValue(item.CurrencyId, out var selectedCurrency))
+            {
+                ModelState.AddModelError($"Items[{i}].CurrencyId", "ارز انتخاب‌شده معتبر یا فعال نیست.");
+            }
+            else if (CurrencyRules.IsIranianRial(selectedCurrency))
+            {
+                // Rial is already the base currency; never accept a user-entered rate for it.
+                item.ExchangeRateToIRR = 1m;
+                ModelState.Remove($"Items[{i}].ExchangeRateToIRR");
+            }
+
             if (item.GrossQuantity < item.NetQuantity)
                 ModelState.AddModelError($"Items[{i}].GrossQuantity", "مقدار ناخالص نمی‌تواند کمتر از مقدار خالص باشد.");
             if (item.RecyclableWasteQuantity > item.GrossQuantity)
@@ -99,11 +127,26 @@ public sealed class CostingWizardController(
         var product = await db.Products.FindAsync(state.ProductId);
         if (product is null) return NotFound();
 
+        var confirmCurrencyIds = state.Items.Select(x => x.CurrencyId).Distinct().ToArray();
+        var confirmCurrencies = await db.Currencies
+            .Where(x => confirmCurrencyIds.Contains(x.Id) && x.IsActive)
+            .ToDictionaryAsync(x => x.Id);
+
         foreach (var item in state.Items)
         {
-            if (item.GrossQuantity < item.NetQuantity || item.RecyclableWasteQuantity > item.GrossQuantity || item.ExchangeRateToIRR <= 0)
+            if (!confirmCurrencies.TryGetValue(item.CurrencyId, out var selectedCurrency)
+                || item.GrossQuantity < item.NetQuantity
+                || item.RecyclableWasteQuantity > item.GrossQuantity)
             {
-                TempData["Error"] = "اطلاعات ویزارد معتبر نیست. لطفاً اطلاعات را بازبینی کنید.";
+                TempData["Error"] = "اطلاعات ویزارد معتبر نیست یا یکی از ارزهای انتخاب‌شده غیرفعال شده است. لطفاً اطلاعات را بازبینی کنید.";
+                return RedirectToAction(nameof(Items));
+            }
+
+            if (CurrencyRules.IsIranianRial(selectedCurrency))
+                item.ExchangeRateToIRR = 1m;
+            else if (item.ExchangeRateToIRR <= 0)
+            {
+                TempData["Error"] = "ضریب تبدیل ارز باید بزرگ‌تر از صفر باشد.";
                 return RedirectToAction(nameof(Items));
             }
         }
@@ -162,7 +205,13 @@ public sealed class CostingWizardController(
         model.SupplySources = await db.SupplySources.Where(x => x.IsActive).OrderBy(x => x.Name).Select(x => new SelectListItem(x.Name, x.Id.ToString())).ToListAsync();
         var currencies = await db.Currencies.Where(x => x.IsActive).OrderBy(x => x.Code).ToListAsync();
         model.Currencies = currencies.Select(x => new SelectListItem($"{x.Code} - {x.Name}", x.Id.ToString())).ToList();
-        model.CurrencyRates = currencies.ToDictionary(x => x.Id, x => x.DefaultRateToIRR);
+        model.CurrencyRates = currencies.ToDictionary(
+            x => x.Id,
+            x => CurrencyRules.IsIranianRial(x) ? 1m : x.DefaultRateToIRR);
+        model.RialCurrencyIds = currencies
+            .Where(CurrencyRules.IsIranianRial)
+            .Select(x => x.Id)
+            .ToList();
     }
 
     private async Task<CostingPreviewViewModel> BuildPreviewAsync(Product product, List<CostingItemInputModel> items)
