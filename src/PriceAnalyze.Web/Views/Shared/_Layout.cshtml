@@ -33,6 +33,7 @@
         <main class="main-content">
             @if (TempData["Success"] is string success) { <div class="alert alert-success alert-dismissible fade show" role="alert"><i class="bi bi-check-circle ms-2"></i>@success<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div> }
             @if (TempData["Error"] is string error) { <div class="alert alert-danger alert-dismissible fade show" role="alert"><i class="bi bi-exclamation-circle ms-2"></i>@error<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div> }
+            @if (TempData["Warning"] is string warning) { <div class="alert alert-warning alert-dismissible fade show" role="alert"><i class="bi bi-exclamation-triangle ms-2"></i>@warning<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div> }
             @RenderBody()
             <footer class="page-footer">پرایس آنالایزر <span>•</span> سامانه مدیریت و تحلیل بهای تمام‌شده</footer>
         </main>
